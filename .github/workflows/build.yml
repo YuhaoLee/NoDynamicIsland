@@ -22,17 +22,17 @@ jobs:
           clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 \
             -dynamiclib -fobjc-arc \
             -framework Foundation -framework UIKit -framework MediaPlayer -framework AVKit -framework CoreGraphics \
-            -install_name @rpath/NoForegroundIsland.dylib \
-            NoForegroundIsland.m -o NoForegroundIsland.dylib
+            -install_name @rpath/NoDynamicIsland.dylib \
+            NoDynamicIsland.m -o NoDynamicIsland.dylib
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NoForegroundIsland
-          path: NoForegroundIsland.dylib
+          name: NoDynamicIsland
+          path: NoDynamicIsland.dylib
 
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: NoForegroundIsland.dylib
+          files: NoDynamicIsland.dylib
           generate_release_notes: true
