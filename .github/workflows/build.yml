@@ -41,6 +41,6 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 \
             -dynamiclib -fobjc-arc \
-            -framework Foundation -framework UIKit -framework MediaPlayer -framework AVKit \
+             -framework Foundation -framework UIKit -framework MediaPlayer -framework AVKit -framework CoreGraphics \
             -install_name @rpath/NoForegroundIsland.dylib \
             NoForegroundIsland.m -o NoForegroundIsland.dylib
