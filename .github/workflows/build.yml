@@ -1,15 +1,21 @@
 name: Build Dylib
+
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
 jobs:
   build:
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+
       - name: Compile arm64 dylib
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
@@ -18,12 +24,15 @@ jobs:
             -framework Foundation -framework UIKit -framework MediaPlayer \
             -install_name @rpath/NoForegroundIsland.dylib \
             NoForegroundIsland.m -o NoForegroundIsland.dylib
+
       - uses: actions/upload-artifact@v4
         with:
           name: NoForegroundIsland
           path: NoForegroundIsland.dylib
+
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: NoForegroundIsland.dylib
+          generate_release_notes: true
