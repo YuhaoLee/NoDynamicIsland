@@ -16,9 +16,8 @@
 ## 使用方法
 
 ### 1. 获取 `NoForegroundIsland.dylib`
-- **直接下载**：进入本仓库的 **Actions** 页面，点开最新一次成功运行的 **Build Dylib** 记录，在页面底部 **Artifacts** 中下载 `NoForegroundIsland` 压缩包并解压得到 `NoForegroundIsland.dylib`。
-- **自行编译**：Fork 本仓库后，在 **Actions** 页面手动触发（或推送代码自动触发）`Build Dylib` 工作流即可在云端 macOS 环境自动编译生成 `arm64` 动态库。
-
+- **直接下载（推荐）**：前往本仓库右侧（或手机端页面下方）的 [**Releases**](https://github.com/YuhaoLee/NoForegroundIsland/releases) 页面，下载最新版本的 `NoForegroundIsland.dylib` 即可。
+- **自行编译**：Fork 本仓库到你自己的账号后，在 **Actions** 页面手动触发 `Build Dylib` 工作流，即可在云端 macOS 环境自动编译生成 `arm64` 动态库。
 ### 2. 注入到 IPA
 1. 打开常用 iOS 签名工具（如 **LCsign**、**轻松签**、**全能签**、**Feather**、**Sideloadly** 等）。
 2. 导入需要处理的 `.ipa` 文件。
