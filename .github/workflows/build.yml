@@ -18,9 +18,15 @@ jobs:
 
       - name: Compile arm64 dylib
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="1.5.0"
+          fi
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 \
             -dynamiclib -fobjc-arc \
+            -DNDI_VERSION="@\"$VERSION\"" \
             -framework Foundation -framework UIKit -framework MediaPlayer -framework AVKit -framework CoreGraphics \
             -install_name @rpath/NoDynamicIsland.dylib \
             NoDynamicIsland.m -o NoDynamicIsland.dylib
