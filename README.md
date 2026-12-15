@@ -43,13 +43,3 @@
 
 - 本插件仅拦截系统「正在播放（Now Playing）」播控推送；若宿主 App 额外触发了实时活动（Live Activity），可前往 iOS「设置 → App → 实时活动」关闭对应权限。
 - 本项目仅供个人学习与体验优化使用。
-
-- ## Star History
-
-<a href="https://www.star-history.com/?repos=yuhaolee%2Fnodynamicisland&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=yuhaolee/nodynamicisland&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=yuhaolee/nodynamicisland&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=yuhaolee/nodynamicisland&type=date&legend=top-left" />
- </picture>
-</a>
