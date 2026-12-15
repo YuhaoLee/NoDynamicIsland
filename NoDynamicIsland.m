@@ -5,7 +5,7 @@
 #import <objc/runtime.h>
 
 #ifndef NDI_VERSION
-#define NDI_VERSION @"1.2.0"
+#define NDI_VERSION @"1.5.0"
 #endif
 
 static NSString *const kNDILastShownVersionKey = @"NDI_LastShownVersion";
@@ -18,6 +18,11 @@ static NSDictionary<NSString *, id> *g_lastNowPlayingInfo = nil;
 static MPNowPlayingPlaybackState g_lastPlaybackState = MPNowPlayingPlaybackStateUnknown;
 static NSHashTable<AVPictureInPictureController *> *g_pipControllers = nil;
 static NSString *const kNDILockToken = @"NDI_Lock";
+
+static void *kNDIPiPKVOContext = &kNDIPiPKVOContext;
+static const void *kNDIPiPObservedAssocKey = &kNDIPiPObservedAssocKey;
+
+static void NDIApplyCurrentPolicy(void);
 
 #pragma mark - 开关配置读取
 
@@ -80,7 +85,7 @@ static void NDIApplyCurrentPolicy(void) {
             cachedInfo = g_lastNowPlayingInfo;
             cachedState = g_lastPlaybackState;
         }
-        if (cachedInfo && orig_setNowPlayingInfo) {
+        if (orig_setNowPlayingInfo) {
             orig_setNowPlayingInfo(infoCenter, @selector(setNowPlayingInfo:), cachedInfo);
         }
         if (@available(iOS 13.0, *)) {
@@ -156,6 +161,9 @@ static UIViewController * NDITopViewController(UIViewController *root) {
     void (^toggleKey)(NSString *, BOOL) = ^(NSString *key, BOOL currentVal) {
         [[NSUserDefaults standardUserDefaults] setBool:!currentVal forKey:key];
         NDIApplyCurrentPolicy();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NDIMenuPresenter presentSettingsMenu];
+        });
     };
 
     [alert addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@ 前台应用内播放", blockFg ? @"✅" : @"⬜"]
@@ -202,7 +210,9 @@ static void NDIInstallGestureIfNeeded(void) {
     UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:[NDIMenuPresenter class]
                                                                                      action:@selector(handleLongPress:)];
     lp.numberOfTouchesRequired = 2;
-    lp.minimumPressDuration = 0.6;
+    lp.minimumPressDuration = 0.8;
+    lp.cancelsTouchesInView = NO;
+    lp.delaysTouchesBegan = NO;
     [window addGestureRecognizer:lp];
 }
 
@@ -221,6 +231,8 @@ static void NDIShowFirstLaunchToastIfNeeded(void) {
         if (!window) {
             return;
         }
+        NFI_ENSURE_GESTURE:
+        NFI_UNUSED:;
         NDIInstallGestureIfNeeded();
         [defaults setObject:NDI_VERSION forKey:kNDILastShownVersionKey];
 
@@ -295,7 +307,57 @@ static void NDIHookBilibiliSettingPage(void) {
     }
 }
 
-#pragma mark - 画中画（AVPictureInPictureController）追踪
+#pragma mark - 画中画（AVPictureInPictureController）精准追踪
+
+@interface NDIPiPKVOObserver : NSObject
+@end
+
+@implementation NDIPiPKVOObserver
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id> *)change
+                       context:(void *)context {
+    if (context == kNDIPiPKVOContext) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NDIApplyCurrentPolicy();
+        });
+        return;
+    }
+    [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+@end
+
+static NDIPiPKVOObserver *g_pipKVOObserver = nil;
+static void (*orig_pipDealloc)(__unsafe_unretained id, SEL) = NULL;
+
+static void ndi_pipDealloc(__unsafe_unretained id self, SEL _cmd) {
+    @try {
+        if (g_pipKVOObserver && objc_getAssociatedObject(self, kNDIPiPObservedAssocKey)) {
+            objc_setAssociatedObject(self, kNDIPiPObservedAssocKey, nil, OBJC_ASSOCIATION_ASSIGN);
+            [self removeObserver:g_pipKVOObserver forKeyPath:@"pictureInPictureActive" context:kNDIPiPKVOContext];
+        }
+    } @catch (NSException *exception) {
+    }
+    if (orig_pipDealloc) {
+        orig_pipDealloc(self, _cmd);
+    }
+}
+
+static void NDITrackPiPController(AVPictureInPictureController *pip) {
+    if (!pip) {
+        return;
+    }
+    @synchronized (kNDILockToken) {
+        [g_pipControllers addObject:pip];
+        if (g_pipKVOObserver && !objc_getAssociatedObject(pip, kNDIPiPObservedAssocKey)) {
+            objc_setAssociatedObject(pip, kNDIPiPObservedAssocKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [pip addObserver:g_pipKVOObserver
+                  forKeyPath:@"pictureInPictureActive"
+                     options:NSKeyValueObservingOptionNew
+                     context:kNDIPiPKVOContext];
+        }
+    }
+}
 
 @implementation AVPictureInPictureController (NoDynamicIsland)
 
@@ -306,7 +368,17 @@ static void NDIHookBilibiliSettingPage(void) {
             if (!g_pipControllers) {
                 g_pipControllers = [NSHashTable weakObjectsHashTable];
             }
+            if (!g_pipKVOObserver) {
+                g_pipKVOObserver = [[NDIPiPKVOObserver alloc] init];
+            }
         }
+
+        Method origDealloc = class_getInstanceMethod(self, NSSelectorFromString(@"dealloc"));
+        if (origDealloc) {
+            orig_pipDealloc = (void (*)(__unsafe_unretained id, SEL))method_getImplementation(origDealloc);
+            method_setImplementation(origDealloc, (IMP)ndi_pipDealloc);
+        }
+
         Method origLayer = class_getInstanceMethod(self, @selector(initWithPlayerLayer:));
         Method swizLayer = class_getInstanceMethod(self, @selector(ndi_initWithPlayerLayer:));
         if (origLayer && swizLayer) {
@@ -325,21 +397,13 @@ static void NDIHookBilibiliSettingPage(void) {
 
 - (instancetype)ndi_initWithPlayerLayer:(AVPlayerLayer *)playerLayer {
     AVPictureInPictureController *pip = [self ndi_initWithPlayerLayer:playerLayer];
-    if (pip) {
-        @synchronized (kNDILockToken) {
-            [g_pipControllers addObject:pip];
-        }
-    }
+    NDITrackPiPController(pip);
     return pip;
 }
 
 - (instancetype)ndi_initWithContentSource:(AVPictureInPictureControllerContentSource *)contentSource API_AVAILABLE(ios(15.0)) {
     AVPictureInPictureController *pip = [self ndi_initWithContentSource:contentSource];
-    if (pip) {
-        @synchronized (kNDILockToken) {
-            [g_pipControllers addObject:pip];
-        }
-    }
+    NDITrackPiPController(pip);
     return pip;
 }
 
@@ -382,10 +446,6 @@ static void NDIHookBilibiliSettingPage(void) {
             g_isInBackground = YES;
         }
         NDIApplyCurrentPolicy();
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            NDIApplyCurrentPolicy();
-        });
     }];
 }
 
@@ -418,9 +478,7 @@ static void NDIHookBilibiliSettingPage(void) {
 
 - (void)ndi_setNowPlayingInfo:(NSDictionary<NSString *, id> *)nowPlayingInfo {
     @synchronized (kNDILockToken) {
-        if (nowPlayingInfo != nil) {
-            g_lastNowPlayingInfo = [nowPlayingInfo copy];
-        }
+        g_lastNowPlayingInfo = [nowPlayingInfo copy];
     }
     if (NDIShouldBlockNowPlaying()) {
         [self ndi_setNowPlayingInfo:nil];
@@ -431,9 +489,7 @@ static void NDIHookBilibiliSettingPage(void) {
 
 - (void)ndi_setPlaybackState:(MPNowPlayingPlaybackState)playbackState API_AVAILABLE(ios(13.0)) {
     @synchronized (kNDILockToken) {
-        if (playbackState != MPNowPlayingPlaybackStateStopped) {
-            g_lastPlaybackState = playbackState;
-        }
+        g_lastPlaybackState = playbackState;
     }
     if (NDIShouldBlockNowPlaying()) {
         [self ndi_setPlaybackState:MPNowPlayingPlaybackStateStopped];
