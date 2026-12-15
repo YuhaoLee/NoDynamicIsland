@@ -3,14 +3,10 @@
 <h1>NoDynamicIsland</h1>
 
 <p>
-  <a href="https://github.com/YuhaoLee/NoDynamicIsland/releases">
-    <img src="https://img.shields.io/github/v/release/YuhaoLee/NoDynamicIsland?label=Version&color=blue" alt="Version">
-  </a>
+  <a href="https://github.com/YuhaoLee/NoDynamicIsland/releases"><img src="https://img.shields.io/github/v/release/YuhaoLee/NoDynamicIsland?label=Version&color=blue" alt="Version"></a>
   <img src="https://img.shields.io/badge/Platform-iOS%2015.0%2B-lightgrey" alt="Platform">
   <img src="https://img.shields.io/badge/Tech-Objective--C%20Runtime-orange" alt="Objective-C">
-  <a href="https://github.com/YuhaoLee/NoDynamicIsland/actions/workflows/build.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/YuhaoLee/NoDynamicIsland/build.yml?label=Build" alt="Build">
-  </a>
+  <a href="https://github.com/YuhaoLee/NoDynamicIsland/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/YuhaoLee/NoDynamicIsland/build.yml?label=Build" alt="Build"></a>
 </p>
 
 <p>轻量级 iOS 通用动态库插件（<code>.dylib</code>），解决非越狱自签 / 重签 App 在前台或桌面悬浮窗播放视频时，灵动岛持续显示「正在播放」媒体波形的问题。</p>
