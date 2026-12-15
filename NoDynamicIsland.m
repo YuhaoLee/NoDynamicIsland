@@ -5,7 +5,7 @@
 #import <objc/runtime.h>
 
 #ifndef NDI_VERSION
-#define NDI_VERSION @"1.5.0"
+#define NDI_VERSION @"1.5.1"
 #endif
 
 static NSString *const kNDILastShownVersionKey = @"NDI_LastShownVersion";
@@ -231,8 +231,6 @@ static void NDIShowFirstLaunchToastIfNeeded(void) {
         if (!window) {
             return;
         }
-        NFI_ENSURE_GESTURE:
-        NFI_UNUSED:;
         NDIInstallGestureIfNeeded();
         [defaults setObject:NDI_VERSION forKey:kNDILastShownVersionKey];
 
@@ -273,23 +271,47 @@ static void NDIShowFirstLaunchToastIfNeeded(void) {
 
 #pragma mark - 哔哩哔哩设置页版本显示
 
-static NSString * (*orig_titleForFooter)(id, SEL, UITableView *, NSInteger) = NULL;
+static void (*orig_settingViewDidAppear)(id, SEL, BOOL) = NULL;
+static const NSInteger kNDIFooterViewTag = 952701;
 
-static NSString * ndi_titleForFooterInSection(id self, SEL _cmd, UITableView *tableView, NSInteger section) {
-    NSString *origTitle = nil;
-    if (orig_titleForFooter) {
-        origTitle = orig_titleForFooter(self, _cmd, tableView, section);
+static UITableView * NDIFindTableViewInView(UIView *view) {
+    if ([view isKindOfClass:[UITableView class]]) {
+        return (UITableView *)view;
     }
-
-    NSInteger totalSections = [tableView numberOfSections];
-    if (section == totalSections - 1) {
-        NSString *verText = [NSString stringWithFormat:@"NoDynamicIsland v%@（双指长按任意处打开开关）", NDI_VERSION];
-        if (origTitle.length > 0) {
-            return [NSString stringWithFormat:@"%@\n%@", origTitle, verText];
+    for (UIView *sub in view.subviews) {
+        UITableView *found = NDIFindTableViewInView(sub);
+        if (found) {
+            return found;
         }
-        return verText;
     }
-    return origTitle;
+    return nil;
+}
+
+static void ndi_settingViewDidAppear(UIViewController *self, SEL _cmd, BOOL animated) {
+    if (orig_settingViewDidAppear) {
+        orig_settingViewDidAppear(self, _cmd, animated);
+    }
+
+    UITableView *tableView = NDIFindTableViewInView(self.view);
+    if (!tableView || tableView.tableFooterView.tag == kNDIFooterViewTag) {
+        return;
+    }
+
+    CGFloat width = tableView.bounds.size.width > 0 ? tableView.bounds.size.width : [UIScreen mainScreen].bounds.size.width;
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 48)];
+    footer.tag = kNDIFooterViewTag;
+    footer.backgroundColor = [UIColor clearColor];
+
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(16, 8, width - 32, 32)];
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    label.text = [NSString stringWithFormat:@"NoDynamicIsland v%@\n双指长按屏幕任意处 0.8 秒打开开关", NDI_VERSION];
+    label.textColor = [UIColor secondaryLabelColor];
+    label.font = [UIFont systemFontOfSize:12];
+    label.textAlignment = NSTextAlignmentCenter;
+    label.numberOfLines = 0;
+
+    [footer addSubview:label];
+    tableView.tableFooterView = footer;
 }
 
 static void NDIHookBilibiliSettingPage(void) {
@@ -297,13 +319,13 @@ static void NDIHookBilibiliSettingPage(void) {
     if (!settingVCClass) {
         return;
     }
-    SEL sel = @selector(tableView:titleForFooterInSection:);
+    SEL sel = @selector(viewDidAppear:);
     Method origMethod = class_getInstanceMethod(settingVCClass, sel);
     if (origMethod) {
-        orig_titleForFooter = (NSString *(*)(id, SEL, UITableView *, NSInteger))method_getImplementation(origMethod);
-        method_setImplementation(origMethod, (IMP)ndi_titleForFooterInSection);
+        orig_settingViewDidAppear = (void (*)(id, SEL, BOOL))method_getImplementation(origMethod);
+        method_setImplementation(origMethod, (IMP)ndi_settingViewDidAppear);
     } else {
-        class_addMethod(settingVCClass, sel, (IMP)ndi_titleForFooterInSection, "@@:@l");
+        class_addMethod(settingVCClass, sel, (IMP)ndi_settingViewDidAppear, "v@:B");
     }
 }
 
