@@ -39,3 +39,7 @@
 
 - 本插件仅拦截系统「正在播放（Now Playing）」播控推送；若宿主 App 额外触发了实时活动（Live Activity），可前往 iOS「设置 → App → 实时活动」关闭对应权限。
 - 本项目仅供个人学习与体验优化使用。
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=YuhaoLee/NoDynamicIsland&type=Date)](https://star-history.com/#YuhaoLee/NoDynamicIsland&Date)
